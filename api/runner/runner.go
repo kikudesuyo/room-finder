@@ -125,8 +125,12 @@ func (r Runner) RunIfDue(ctx context.Context, profile Profile) (Report, error) {
 	if !current.LastRunAt.IsZero() && sameUTCDate(current.LastRunAt, now) {
 		return Report{Skipped: true}, nil
 	}
-	report, err := r.run(ctx, profile, current, now)
+	report, err := r.run(ctx, profile, &current, now)
 	if err != nil {
+		// 当日分は未完了のままにして、取得済みの再試行対象だけ残す。
+		if saveErr := r.State.Save(ctx, current); saveErr != nil {
+			return report, errors.Join(err, saveErr)
+		}
 		return report, err
 	}
 	current.LastRunAt = now.UTC()
@@ -136,7 +140,7 @@ func (r Runner) RunIfDue(ctx context.Context, profile Profile) (Report, error) {
 	return report, nil
 }
 
-func (r Runner) run(ctx context.Context, profile Profile, current state, now time.Time) (Report, error) {
+func (r Runner) run(ctx context.Context, profile Profile, current *state, now time.Time) (Report, error) {
 	if r.Crawl == nil || r.Extract == nil || r.Save == nil || r.State == nil {
 		return Report{}, errors.New("runner dependencies are required")
 	}
@@ -145,8 +149,12 @@ func (r Runner) run(ctx context.Context, profile Profile, current state, now tim
 		maxAttempts = 3
 	}
 	tasks := make([]pendingTask, 0, len(current.Pending))
+	// 再試行時刻がまだ来ていないタスクは、そのまま次回に持ち越す。
+	var waiting []pendingTask
 	for _, task := range current.Pending {
-		if !task.NextRun.After(now) {
+		if task.NextRun.After(now) {
+			waiting = append(waiting, task)
+		} else {
 			tasks = append(tasks, task)
 		}
 	}
@@ -154,13 +162,15 @@ func (r Runner) run(ctx context.Context, profile Profile, current state, now tim
 	if err != nil {
 		if isRetryable(err) {
 			for _, offer := range newOffers {
-				tasks = append(tasks, pendingTask{Offer: offer, NextRun: now.Add(r.Backoff)})
+				if !containsOffer(current.Pending, offer) {
+					current.Pending = append(current.Pending, pendingTask{Offer: offer, NextRun: now.Add(r.Backoff)})
+				}
 			}
 		}
-		return Report{Retained: len(tasks), RetryableErrs: boolInt(isRetryable(err))}, err
+		return Report{Retained: len(current.Pending), RetryableErrs: boolInt(isRetryable(err))}, err
 	}
 	for _, offer := range newOffers {
-		if !containsOffer(tasks, offer) {
+		if !containsOffer(tasks, offer) && !containsOffer(waiting, offer) {
 			tasks = append(tasks, pendingTask{Offer: offer})
 		}
 	}
@@ -197,8 +207,8 @@ func (r Runner) run(ctx context.Context, profile Profile, current state, now tim
 		}
 		report.Saved++
 	}
-	current.Pending = nextPending
-	report.Retained = len(nextPending)
+	current.Pending = append(waiting, nextPending...)
+	report.Retained = len(current.Pending)
 	return report, nil
 }
 

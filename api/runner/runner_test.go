@@ -62,6 +62,39 @@ func TestFileStateStorePersistsState(t *testing.T) {
 	}
 }
 
+func TestRunnerPersistsPendingTasks(t *testing.T) {
+	now := time.Date(2026, 8, 11, 1, 0, 0, 0, time.UTC)
+	waiting := pendingTask{Offer: Offer{Source: "lifullhomes", SourceOfferID: "waiting"}, NextRun: now.Add(48 * time.Hour)}
+	store := &memoryStore{value: state{Pending: []pendingTask{waiting}}}
+	runner := Runner{
+		State: store, Backoff: time.Hour, Now: func() time.Time { return now },
+		Crawl: func(context.Context, Profile) ([]Offer, error) {
+			return []Offer{{Source: "lifullhomes", SourceOfferID: "failed"}}, nil
+		},
+		Extract: func(context.Context, Profile, Offer) (agent.ExtractionResult, error) {
+			return agent.ExtractionResult{}, RetryError{Err: errors.New("timeout")}
+		},
+		Save: func(context.Context, Profile, Offer, agent.ExtractionResult) error { return nil },
+	}
+	if _, err := runner.RunIfDue(context.Background(), Profile{ID: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.value.Pending) != 2 {
+		t.Fatalf("pending=%+v", store.value.Pending)
+	}
+
+	now = now.Add(24 * time.Hour)
+	runner.Crawl = func(context.Context, Profile) ([]Offer, error) {
+		return []Offer{{Source: "lifullhomes", SourceOfferID: "partial"}}, RetryError{Err: errors.New("503")}
+	}
+	if _, err := runner.RunIfDue(context.Background(), Profile{ID: 1}); err == nil {
+		t.Fatal("want crawl error")
+	}
+	if len(store.value.Pending) != 3 {
+		t.Fatalf("pending after crawl error=%+v", store.value.Pending)
+	}
+}
+
 type memoryStore struct{ value state }
 
 func (s *memoryStore) Load(context.Context) (state, error)       { return s.value, nil }
