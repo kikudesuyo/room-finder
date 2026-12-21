@@ -75,7 +75,8 @@ func HandleSaveRentalOffer(r *http.Request, _ map[string]interface{}) (http.Hand
 }
 
 func decodeJSON(r *http.Request, target any) error {
-	decoder := json.NewDecoder(r.Body)
+	// 1 件分の物件データには十分な上限
+	decoder := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20))
 	decoder.DisallowUnknownFields()
 	return decoder.Decode(target)
 }

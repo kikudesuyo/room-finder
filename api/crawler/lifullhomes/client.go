@@ -34,6 +34,16 @@ func NewClient(httpClient *http.Client, userAgent string, minInterval time.Durat
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 20 * time.Second}
 	}
+	// リダイレクトで許可ホスト以外へ出ないようにする
+	restricted := *httpClient
+	restricted.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		_, err := validateURL(req.URL.String())
+		return err
+	}
+	httpClient = &restricted
 	if userAgent == "" {
 		userAgent = "room-finder/0.1 (+local crawler)"
 	}
@@ -179,7 +189,10 @@ func (c *Client) checkRobots(ctx context.Context, u *url.URL) error {
 		if resp.StatusCode >= 400 && resp.StatusCode != http.StatusNotFound {
 			return fmt.Errorf("robots.txt returned HTTP status %d", resp.StatusCode)
 		}
-		rules = parseRobots(body)
+		rules = robotsRules{}
+		if resp.StatusCode != http.StatusNotFound {
+			rules = parseRobots(body)
+		}
 		c.mu.Lock()
 		c.robots[u.Host] = rules
 		c.mu.Unlock()

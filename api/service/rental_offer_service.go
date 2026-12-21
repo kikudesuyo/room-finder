@@ -66,7 +66,14 @@ func ListRentalOffers(ctx context.Context, profileID int64) ([]entity.RentalOffe
 	if profileID <= 0 {
 		return nil, xerror.ClientValidationErr(errors.New("profile id must be positive"))
 	}
-	offers, err := repository.ListRentalOffers(ctx, library.GetDB(ctx), profileID)
+	db := library.GetDB(ctx)
+	if _, err := repository.GetSearchProfile(ctx, db, profileID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, xerror.ClientResourceNotFoundErr()
+		}
+		return nil, xerror.UnknownDBErr(err)
+	}
+	offers, err := repository.ListRentalOffers(ctx, db, profileID)
 	if err != nil {
 		return nil, xerror.UnknownDBErr(err)
 	}
