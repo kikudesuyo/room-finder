@@ -41,7 +41,23 @@
 
 	async function loadOffers(profileID: number): Promise<void> {
 		selectedProfileID = profileID;
-		offers = await fetchJSON<RentalOffer[]>(`/api/v1/search-profiles/${profileID}/rental-offers`);
+		offers = [];
+		const result = await fetchJSON<RentalOffer[]>(
+			`/api/v1/search-profiles/${profileID}/rental-offers`
+		);
+		// 後から別の条件が選ばれていたら、古い応答は捨てる
+		if (selectedProfileID === profileID) {
+			offers = result;
+		}
+	}
+
+	async function selectProfile(profileID: number): Promise<void> {
+		errorMessage = '';
+		try {
+			await loadOffers(profileID);
+		} catch (error) {
+			errorMessage = error instanceof Error ? error.message : 'データを取得できませんでした';
+		}
 	}
 
 	async function load(): Promise<void> {
@@ -106,7 +122,7 @@
 								class:selected={selectedProfileID === profile.id}
 								class="profile-card"
 								type="button"
-								onclick={() => loadOffers(profile.id)}
+								onclick={() => selectProfile(profile.id)}
 							>
 								<span class="text-primary text-sm">条件 #{profile.id}</span>
 								<span class="text-on-surface-variant mt-1 line-clamp-3 text-left text-sm"

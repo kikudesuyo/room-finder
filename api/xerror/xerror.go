@@ -13,6 +13,8 @@ func GetHTTPErrorCode(err error) int {
 		return http.StatusInternalServerError
 	}
 	switch {
+	case code == CodeClientResourceNotFound:
+		return http.StatusNotFound
 	case strings.HasPrefix(code.ErrorCode(), "A-"):
 		return http.StatusBadRequest
 	case strings.HasPrefix(code.ErrorCode(), "E-"):
@@ -33,7 +35,8 @@ func GetStringCode(err error) string {
 func GetErrorMessage(err error) string {
 	message, ok := failure.MessageOf(err)
 	if !ok {
-		return err.Error()
+		// 想定外のエラーの内容は利用者に返さない
+		return "internal server error"
 	}
 	return message
 }
