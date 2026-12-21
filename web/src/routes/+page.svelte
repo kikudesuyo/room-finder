@@ -23,7 +23,7 @@
 		data: T;
 	};
 
-	const apiBaseURL = import.meta.env.PUBLIC_API_BASE_URL || 'http://localhost:8081';
+	const apiBaseURL = import.meta.env.PUBLIC_API_BASE_URL || 'http://localhost:8082';
 	let profiles = $state<SearchProfile[]>([]);
 	let offers = $state<RentalOffer[]>([]);
 	let selectedProfileID = $state<number | null>(null);

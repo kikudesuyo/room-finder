@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	portFlag := flag.String("port", "8081", "port to run HTTP server on")
+	portFlag := flag.String("port", "8082", "port to run HTTP server on")
 	flag.Parse()
 
 	port := *portFlag
