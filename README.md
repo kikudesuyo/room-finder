@@ -35,12 +35,12 @@ cd api
 make dev
 ```
 
-APIは http://localhost:8081 で起動します。
+APIは http://localhost:8082 で起動します。
 
 疎通確認:
 
 ```bash
-curl http://localhost:8081/api/v1/health
+curl http://localhost:8082/api/v1/health
 ```
 
 ### 4. Web起動
@@ -51,7 +51,7 @@ pnpm install
 pnpm run dev
 ```
 
-Webは http://localhost:5173 で起動します。
+Webは http://localhost:5174 で起動します。
 
 ### 5. Atlas
 
