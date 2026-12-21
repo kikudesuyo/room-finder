@@ -1,32 +1,70 @@
-<script>
+<script lang="ts">
 	import { onMount } from 'svelte';
 
-	const apiBaseURL = import.meta.env.PUBLIC_API_BASE_URL || 'http://localhost:8081';
-	let profiles = $state([]);
-	let offers = $state([]);
-	let selectedProfileID = $state(null);
+	type SearchProfile = {
+		id: number;
+		initial_prompt: string;
+	};
+
+	type RentalOffer = {
+		id: number;
+		source: string;
+		source_url: string;
+		name: string | null;
+		address: string | null;
+		rent_yen: number | null;
+		management_fee_yen: number | null;
+		room_layout: string | null;
+		area_square_meters: number | null;
+		captured_at: string;
+	};
+
+	type ApiResponse<T> = {
+		data: T;
+	};
+
+	const apiBaseURL = import.meta.env.PUBLIC_API_BASE_URL || 'http://localhost:8082';
+	let profiles = $state<SearchProfile[]>([]);
+	let offers = $state<RentalOffer[]>([]);
+	let selectedProfileID = $state<number | null>(null);
 	let loading = $state(true);
 	let errorMessage = $state('');
 
-	async function fetchJSON(path) {
+	async function fetchJSON<T>(path: string): Promise<T> {
 		const response = await globalThis.fetch(`${apiBaseURL}${path}`);
 		if (!response.ok) {
 			throw new Error(`API request failed: ${response.status}`);
 		}
-		const body = await response.json();
+		const body: ApiResponse<T> = await response.json();
 		return body.data;
 	}
 
-	async function loadOffers(profileID) {
+	async function loadOffers(profileID: number): Promise<void> {
 		selectedProfileID = profileID;
-		offers = await fetchJSON(`/api/v1/search-profiles/${profileID}/rental-offers`);
+		offers = [];
+		const result = await fetchJSON<RentalOffer[]>(
+			`/api/v1/search-profiles/${profileID}/rental-offers`
+		);
+		// 後から別の条件が選ばれていたら、古い応答は捨てる
+		if (selectedProfileID === profileID) {
+			offers = result;
+		}
 	}
 
-	async function load() {
+	async function selectProfile(profileID: number): Promise<void> {
+		errorMessage = '';
+		try {
+			await loadOffers(profileID);
+		} catch (error) {
+			errorMessage = error instanceof Error ? error.message : 'データを取得できませんでした';
+		}
+	}
+
+	async function load(): Promise<void> {
 		loading = true;
 		errorMessage = '';
 		try {
-			profiles = await fetchJSON('/api/v1/search-profiles');
+			profiles = await fetchJSON<SearchProfile[]>('/api/v1/search-profiles');
 			if (profiles.length > 0) {
 				await loadOffers(profiles[0].id);
 			} else {
@@ -40,7 +78,7 @@
 		}
 	}
 
-	function yen(value) {
+	function yen(value: number | null): string {
 		return value === null ? '—' : `${value.toLocaleString('ja-JP')}円`;
 	}
 
@@ -84,7 +122,7 @@
 								class:selected={selectedProfileID === profile.id}
 								class="profile-card"
 								type="button"
-								onclick={() => loadOffers(profile.id)}
+								onclick={() => selectProfile(profile.id)}
 							>
 								<span class="text-primary text-sm">条件 #{profile.id}</span>
 								<span class="text-on-surface-variant mt-1 line-clamp-3 text-left text-sm"
