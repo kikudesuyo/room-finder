@@ -6,7 +6,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -o /room-finder-api .
 
-FROM alpine:3.21
+FROM alpine:3.25
 
 WORKDIR /app
 COPY --from=builder /room-finder-api ./room-finder-api
