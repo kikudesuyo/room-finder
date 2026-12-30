@@ -5,3 +5,4 @@ build/
 dist/
 coverage/
 test-results/
+pnpm-lock.yaml
