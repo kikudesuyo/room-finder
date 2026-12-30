@@ -97,9 +97,9 @@
 			<h1 class="font-headline-lg mt-3">条件に合う賃貸募集</h1>
 			<p class="text-body-md text-on-surface-variant mt-2">Agentが取得・判定した現在の情報です。</p>
 		</div>
-		<button class="button-secondary" type="button" onclick={load} disabled={loading}
-			>再読み込み</button
-		>
+		<button class="button-secondary" type="button" onclick={load} disabled={loading}>
+			再読み込み
+		</button>
 	</header>
 
 	{#if errorMessage}
@@ -125,9 +125,9 @@
 								onclick={() => selectProfile(profile.id)}
 							>
 								<span class="text-primary text-sm">条件 #{profile.id}</span>
-								<span class="text-on-surface-variant mt-1 line-clamp-3 text-left text-sm"
-									>{profile.initial_prompt}</span
-								>
+								<span class="text-on-surface-variant mt-1 line-clamp-3 text-left text-sm">
+									{profile.initial_prompt}
+								</span>
 							</button>
 						{/each}
 					</div>
@@ -178,8 +178,9 @@
 									class="source-link"
 									type="button"
 									onclick={() => globalThis.open(offer.source_url, '_blank', 'noopener,noreferrer')}
-									>元サイトで詳細を見る ↗</button
 								>
+									元サイトで詳細を見る ↗
+								</button>
 								<p class="text-on-surface-variant mt-3 text-xs">
 									取得 {new Date(offer.captured_at).toLocaleString('ja-JP')}
 								</p>
