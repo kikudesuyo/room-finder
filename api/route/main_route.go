@@ -2,52 +2,53 @@ package route
 
 import (
 	"net/http"
-	"os"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/kikudesuyo/room-finder/api/entity"
 	"github.com/kikudesuyo/room-finder/api/handler"
 	v1 "github.com/kikudesuyo/room-finder/api/handler/v1"
+	"github.com/kikudesuyo/room-finder/api/mcpserver"
+	"github.com/kikudesuyo/room-finder/api/middleware"
+	"github.com/kikudesuyo/room-finder/api/xerror"
 )
 
+func handleFunc(fn handler.ProcessFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		handler.HandleRequestAndResponse(w, r, fn)
+	}
+}
+
+// NewRouter は /api 配下のルーターを返す
 func NewRouter() http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.Logger)
-	r.Use(middleware.Recoverer)
-	r.Use(corsMiddleware)
+	r.Use(middleware.Recovery, middleware.RequestLog)
 
-	r.Route("/api/v1", func(r chi.Router) {
-		r.Get("/health", v1.HandleHealth)
-		r.Get("/search-profiles", handleFunc(v1.HandleListSearchProfiles))
-		r.Post("/search-profiles", handleFunc(v1.HandleCreateSearchProfile))
-		r.Put("/search-profiles/{id}", handleFunc(v1.HandleUpdateSearchProfile))
-		r.Get("/search-profiles/{id}/rental-offers", handleFunc(v1.HandleListRentalOffers))
-		r.Post("/search-profiles/{id}/rental-offers", handleFunc(v1.HandleSaveRentalOffer))
+	r.NotFound(func(w http.ResponseWriter, _ *http.Request) {
+		entity.NewErrorResponse(xerror.NotFoundErr()).Render(w)
+	})
+	r.MethodNotAllowed(func(w http.ResponseWriter, _ *http.Request) {
+		entity.NewErrorResponse(xerror.MethodNotAllowedErr()).Render(w)
 	})
 
+	r.Route("/api", func(r chi.Router) {
+		r.With(middleware.RequireMCPToken, middleware.BodyLimit(middleware.MaxMCPBodyBytes)).
+			Handle("/mcp", mcpserver.NewHandler())
+
+		r.Group(func(r chi.Router) {
+			r.Use(middleware.BodyLimit(middleware.MaxBodyBytes))
+			r.Get("/health", handleFunc(v1.HandleHealth))
+			r.Post("/auth/login", handleFunc(v1.HandleLogin))
+			r.Post("/auth/logout", handleFunc(v1.HandleLogout))
+
+			r.Group(func(r chi.Router) {
+				r.Use(middleware.RequireAuth)
+				r.Get("/auth/me", handleFunc(v1.HandleMe))
+				r.Get("/searches", handleFunc(v1.HandleGetSearchList))
+				r.Get("/searches/{id}/offers", handleFunc(v1.HandleGetOfferList))
+				r.Put("/offers/{id}/mark", handleFunc(v1.HandlePutMark))
+			})
+		})
+	})
 	return r
-}
-
-func handleFunc(processFn handler.ProcessFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		handler.HandleRequestAndResponse(r, w, processFn)
-	}
-}
-
-func corsMiddleware(next http.Handler) http.Handler {
-	allowedOrigin := os.Getenv("ALLOWED_ORIGINS")
-	if allowedOrigin == "" {
-		allowedOrigin = "*"
-	}
-
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", allowedOrigin)
-		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-		if r.Method == http.MethodOptions {
-			w.WriteHeader(http.StatusNoContent)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
 }

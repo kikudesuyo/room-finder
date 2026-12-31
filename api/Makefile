@@ -1,19 +1,11 @@
-.PHONY: build dev lint lint-fix
-
-GO111MODULE=on
-LOAD_ENV=. ./default_env.sh
-APP_BINARY ?= app
+.PHONY: build dev test
 
 build:
-	go build -o ./$(APP_BINARY) .
+	go build -o ./app .
 
+# リポジトリ直下の .env (.env.example を参照) を読んで起動する
 dev:
-	$(LOAD_ENV) ; \
-	go run main.go
+	set -a; . ../.env; set +a; go run .
 
-lint:
-	@type golangci-lint > /dev/null || go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.11.4
-	golangci-lint run ./...
-
-lint-fix:
-	golangci-lint run ./... --fix
+test:
+	go test ./...

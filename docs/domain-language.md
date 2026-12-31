@@ -1,7 +1,7 @@
 # ドメイン用語
 
 このドキュメントは、賃貸物件を扱うRoom Finderで使用する英語のドメイン用語を定義する。
-実装・API・DB・Agentのプロンプトでは、ここで定義した正規語を使用する。
+実装・API・DB・MCPでは、ここで定義した正規語を使用する。
 
 ## 正規語
 
@@ -35,9 +35,9 @@ Room Finderが現在保存する対象は建物そのものではなく、LIFULL
 マンション・アパートなどの建物を指す。
 現MVPでは、建物情報と募集情報を分離しない。
 
-### SearchCondition
+### SearchProfile
 
-ユーザーが指定する1件分の検索条件を指す。作成後は変更せず、条件を変える場合は新しいSearchConditionを作成する。
+ユーザーが指定する1件分の検索条件を指す。作成後は変更せず、条件を変える場合は新しいSearchProfileを作成する。
 
 ## 使用しない語
 
@@ -59,6 +59,6 @@ Room Finderが現在保存する対象は建物そのものではなく、LIFULL
 | 取得元の募集ID | Source Offer ID | `source_offer_id` |
 | 実際の住戸 | Unit | `unit_id`（将来必要になった場合のみ） |
 | 建物 | Building | `building_id`（将来必要になった場合のみ） |
-| 検索条件 | SearchCondition | `search_condition_id` |
+| 検索条件 | SearchProfile | `search_profile_id` |
 
 新しい用語が必要になった場合は、既存語の流用で済ませず、このドキュメントへ定義を追加してから実装する。

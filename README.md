@@ -1,67 +1,44 @@
 # Room Finder
 
-賃貸物件を取得し、自然言語で指定した必須条件に一致する物件を保存・表示するサービスです。
+条件に合う賃貸の募集を AI が調べて記録し、画面で絞り込むアプリ
 
-## アーキテクチャ
+## 構成
 
-buildlogと同じ構成を採用します。
+- `api/` Go (chi, gorm) の API と MCP サーバー。Cloud Run
+- `web/` SvelteKit。Cloudflare Workers。`/api/*` を Cloud Run へ中継する
+- `sql/` Atlas のマイグレーション (PostgreSQL、Neon)
+- `docs/design.md` スキーマ、API、MCP の仕様
 
-- Web: SvelteKit / TypeScript / Tailwind CSS
-- API: Go / chi / GORM
-- Local DB: Docker Compose / PostgreSQL
-- Migration: Atlas
-- Production: Cloudflare Pages / GCP Cloud Run / Neon PostgreSQL
+公開先: https://room-finder.kikudesuyo.dev
 
-詳細は [SPEC.md](./SPEC.md) と [docs/roadmap.md](./docs/roadmap.md) を参照してください。
-
-## ローカル開発
-
-### 1. 環境変数
+## MCP
 
 ```bash
-cp .env.example .env
+claude mcp add --transport http room-finder https://room-finder.kikudesuyo.dev/api/mcp \
+  --header "Authorization: Bearer $(gcloud secrets versions access latest --secret=MCP_TOKEN --project room-finder-505116)"
 ```
 
-### 2. PostgreSQL起動
+検索の手順は `.agents/skills/room-finder-rental-search/SKILL.md`
+
+## ログインのパスワード設定
+
+12 文字以上を設定するとログインできる。下のコマンドは生成した値をクリップボードにも残す
+
+```bash
+openssl rand -base64 18 | tr -d '\n' | tee >(pbcopy) | gcloud secrets versions add APP_PASSWORD --data-file=- --project room-finder-505116
+```
+
+## 運用
+
+- main への push で `deploy-api.yml` がマイグレーション、イメージのビルド、Cloud Run のデプロイを行う (GitHub Actions + WIF)
+- 機密値は Secret Manager の DATABASE_URL、APP_PASSWORD、JWT_SECRET、MCP_TOKEN
+- web は `cd web && pnpm run deploy`
+
+## 開発
 
 ```bash
 docker compose up -d
+cd sql && atlas migrate apply --env local
+cd api && go test ./...   # DB が要るテストは TEST_DATABASE_URL を指定したときだけ動く
+cd web && pnpm install && pnpm run dev
 ```
-
-### 3. Go API起動
-
-```bash
-cd api
-make dev
-```
-
-APIは http://localhost:8082 で起動します。
-
-疎通確認:
-
-```bash
-curl http://localhost:8082/api/v1/health
-```
-
-### 4. Web起動
-
-```bash
-cd web
-pnpm install
-pnpm run dev
-```
-
-Webは http://localhost:5174 で起動します。
-
-### 5. Atlas
-
-DBスキーマを追加した後は、`sql/` 配下でAtlasを実行します。
-
-```bash
-cd sql
-atlas migrate apply --env local
-```
-
-## 開発ルール
-
-Issue、ブランチ、Pull Request、検証のルールは [AGENTS.md](./AGENTS.md) に従ってください。

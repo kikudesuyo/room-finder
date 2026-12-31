@@ -8,3 +8,4 @@ test-results/
 *.log
 api/app
 api/room-finder
+api/main
