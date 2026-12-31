@@ -46,6 +46,8 @@ func NewRouter() http.Handler {
 				r.Get("/auth/me", handleFunc(v1.HandleMe))
 				r.Get("/searches", handleFunc(v1.HandleGetSearchList))
 				r.Get("/searches/{id}/offers", handleFunc(v1.HandleGetOfferList))
+				r.Post("/searches", handleFunc(v1.HandlePostSearch))
+				r.Post("/searches/{id}/replace", handleFunc(v1.HandlePostReplaceSearch))
 				r.Put("/offers/{id}/mark", handleFunc(v1.HandlePutMark))
 			})
 		})
