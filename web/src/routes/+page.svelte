@@ -4,7 +4,7 @@
 	import { ApiError, apiRequest } from '$lib/api';
 	import ErrorMessage from '$lib/components/ErrorMessage.svelte';
 	import OfferCard from '$lib/components/OfferCard.svelte';
-	import { formatDate, formatYen } from '$lib/format';
+	import { formatYen } from '$lib/format';
 	import {
 		FILTERS,
 		SORTS,
@@ -47,9 +47,30 @@
 			scores
 		)
 	);
-	const groups = $derived(
-		sort === 'station' ? groupByStation(shown) : [{ station: '', offers: shown }]
-	);
+	const sections = $derived.by(() => {
+		if (sort === 'station') {
+			return groupByStation(shown).map((group) => ({
+				key: group.station,
+				title: group.station,
+				note: `${group.offers.length}件 ${cheapest(group.offers)}`,
+				featured: false,
+				offers: group.offers
+			}));
+		}
+		if (sort === 'recommended' && filter === 'active' && shown.length > 3) {
+			return [
+				{ key: 'top', title: 'まず見る3件', note: '', featured: true, offers: shown.slice(0, 3) },
+				{
+					key: 'rest',
+					title: 'ほかの候補',
+					note: `${shown.length - 3}件`,
+					featured: false,
+					offers: shown.slice(3)
+				}
+			];
+		}
+		return [{ key: 'all', title: '', note: '', featured: false, offers: shown }];
+	});
 	const staleCount = $derived(pool.filter((offer) => isStale(offer, data.now)).length);
 
 	const cheapest = (offers: Offer[]) => {
@@ -106,19 +127,13 @@
 				{/each}
 			</div>
 		{/if}
-		<ul class="flex flex-wrap gap-1.5">
-			{#each conditions(data.selected.prompt) as condition, i (i)}
-				<li class="rounded-md bg-zinc-200/60 px-2 py-0.5 text-xs text-zinc-700">{condition}</li>
-			{/each}
-		</ul>
-		{#if staleCount > 0}
-			<p class="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-				{staleCount}件は確認から2週間以上、空室の再確認待ち
-				{#if data.selected.last_checked_at}
-					（最後の確認 {formatDate(data.selected.last_checked_at)}）
-				{/if}
-			</p>
-		{/if}
+		<details class="text-xs text-zinc-500">
+			<summary class="cursor-pointer truncate py-1">{data.selected.prompt}</summary>
+			<p class="py-1 text-zinc-700">{data.selected.prompt}</p>
+			{#if staleCount > 0}
+				<p class="py-1">{staleCount}件は空室の再確認待ち</p>
+			{/if}
+		</details>
 	</section>
 
 	<div
@@ -139,38 +154,22 @@
 		{/each}
 	</div>
 
-	{#if stations.length > 1}
-		<div class="flex gap-2 overflow-x-auto p-0.5" role="group" aria-label="エリア">
-			<button
-				type="button"
-				aria-pressed={!activeStation}
-				onclick={() => (station = '')}
-				class={chip}
-			>
-				全エリア
-			</button>
+	<div class="grid grid-cols-2 gap-2">
+		<select
+			aria-label="エリア"
+			value={activeStation}
+			onchange={(event) => (station = event.currentTarget.value)}
+			class="rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-zinc-200"
+		>
+			<option value="">全エリア</option>
 			{#each stations as group (group.station)}
-				<button
-					type="button"
-					aria-pressed={activeStation === group.station}
-					onclick={() => (station = group.station)}
-					class={chip}
-				>
-					{group.station}
-					{group.offers.length}
-				</button>
+				<option value={group.station}>{group.station}（{group.offers.length}）</option>
 			{/each}
-		</div>
-	{/if}
-
-	<div class="flex items-center justify-between gap-3">
-		<p class="text-xs text-zinc-500">
-			{sort === 'recommended' ? '家賃・広さ・築年・駅徒歩の比較順' : `${shown.length}件`}
-		</p>
+		</select>
 		<select
 			aria-label="並び順"
 			bind:value={sort}
-			class="rounded-xl bg-white px-3 py-2 text-sm ring-1 ring-zinc-200"
+			class="rounded-xl bg-white px-3 py-2.5 text-sm ring-1 ring-zinc-200"
 		>
 			{#each SORTS as item (item.value)}
 				<option value={item.value}>{item.label}</option>
@@ -179,29 +178,33 @@
 	</div>
 	<ErrorMessage message={markError} />
 
-	{#each groups as group (group.station)}
-		{#if group.station}
-			<h2 class="mt-2 flex items-baseline gap-2 font-bold">
-				{group.station}
-				<span class="text-xs font-normal text-zinc-500">
-					{group.offers.length}件 {cheapest(group.offers)}
-				</span>
+	{#each sections as section (section.key)}
+		{#if section.title}
+			<h2 class="mt-2 flex items-baseline gap-2 text-sm font-bold">
+				{section.title}
+				<span class="text-xs font-normal text-zinc-500">{section.note}</span>
 			</h2>
 		{/if}
-		<ul class="flex flex-col gap-2">
-			{#each group.offers as offer (offer.id)}
-				<li>
+		<ul class="grid gap-3 md:grid-cols-3">
+			{#each section.offers as offer (offer.id)}
+				<li
+					class={[
+						'rounded-2xl bg-white',
+						section.featured ? 'ring-2 ring-zinc-900' : 'ring-1 ring-zinc-200'
+					]}
+				>
 					<OfferCard
 						{offer}
 						rank={filter === 'active' ? ranks.get(offer.id) : undefined}
 						strengths={strengths(offer, pool)}
 						stale={offer.status === 'active' && isStale(offer, data.now)}
+						featured={section.featured}
 						saving={savingId !== null}
 						onmark={(mark) => setMark(offer, mark)}
 					/>
 				</li>
 			{:else}
-				<li class="py-10 text-center text-sm text-zinc-500">該当する募集なし</li>
+				<li class="col-span-full py-10 text-center text-sm text-zinc-500">該当する募集なし</li>
 			{/each}
 		</ul>
 	{/each}
