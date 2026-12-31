@@ -34,8 +34,8 @@ const upsertOffer = `
 INSERT INTO rental_offers AS o (
     search_profile_id, source, source_url, name, address, room_layout, floor, direction, real_estate_company,
     rent_yen, management_fee_yen, deposit_yen, key_money_yen, built_year, area_square_meters,
-    access, amenities, details, first_seen_at, last_checked_at
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?)
+    access, amenities, details, first_seen_at, last_checked_at, exterior_image_url, floor_plan_image_url
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?)
 ON CONFLICT (search_profile_id, source_url) DO UPDATE SET
     source = excluded.source,
     name = COALESCE(excluded.name, o.name),
@@ -53,6 +53,8 @@ ON CONFLICT (search_profile_id, source_url) DO UPDATE SET
     access = CASE WHEN excluded.access = '[]'::jsonb THEN o.access ELSE excluded.access END,
     amenities = CASE WHEN excluded.amenities = '[]'::jsonb THEN o.amenities ELSE excluded.amenities END,
     details = o.details || excluded.details,
+    exterior_image_url = COALESCE(excluded.exterior_image_url, o.exterior_image_url),
+    floor_plan_image_url = COALESCE(excluded.floor_plan_image_url, o.floor_plan_image_url),
     last_checked_at = excluded.last_checked_at,
     status = 'active'
 RETURNING id, (xmax = 0) AS created`
@@ -67,7 +69,7 @@ func UpsertOffer(tx *gorm.DB, v UpsertValues) (int64, bool, error) {
 	err := library.NewSession(tx).Raw(upsertOffer,
 		v.SearchID, v.Source, in.SourceURL, in.Name, in.Address, in.RoomLayout, in.Floor, in.Direction, in.RealEstateCompany,
 		in.RentYen, in.ManagementFeeYen, in.DepositYen, in.KeyMoneyYen, in.BuiltYear, in.AreaSquareMeters,
-		v.Access, v.Amenities, v.Details, v.CheckedAt, v.CheckedAt,
+		v.Access, v.Amenities, v.Details, v.CheckedAt, v.CheckedAt, in.ExteriorImageURL, in.FloorPlanImageURL,
 	).Scan(&res).Error
 	return res.ID, res.Created, handleDatabaseError(err)
 }

@@ -25,6 +25,8 @@ export type Offer = {
 	direction: string | null;
 	real_estate_company: string | null;
 	available_from: string | null;
+	exterior_image_url: string | null;
+	floor_plan_image_url: string | null;
 	rent_yen: number | null;
 	management_fee_yen: number | null;
 	deposit_yen: number | null;

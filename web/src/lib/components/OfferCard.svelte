@@ -47,6 +47,15 @@
 		].filter((row): row is [string, string] => Boolean(row[1]))
 	);
 
+	const images = $derived(
+		[
+			{ label: '外観', url: offer.exterior_image_url },
+			{ label: '間取り', url: offer.floor_plan_image_url }
+		].filter((image): image is { label: string; url: string } =>
+			Boolean(image.url && isHttpUrl(image.url))
+		)
+	);
+
 	const marks = [
 		{ value: 'interested', label: '気になる' },
 		{ value: 'rejected', label: '見送り' }
@@ -54,6 +63,26 @@
 </script>
 
 <article class="flex h-full min-w-0 flex-col gap-1.5 p-4 wrap-anywhere">
+	{#if images.length > 0}
+		<div class={['mb-1 grid gap-2', images.length > 1 ? 'grid-cols-2' : 'grid-cols-1']}>
+			{#each images as image (image.label)}
+				<!-- eslint-disable svelte/no-navigation-without-resolve -- 掲載元の画像 -->
+				<a href={image.url} target="_blank" rel="noopener noreferrer">
+					<img
+						src={image.url}
+						alt="{offer.name ?? '名称不明'}の{image.label}"
+						loading="lazy"
+						referrerpolicy="no-referrer"
+						class={[
+							'aspect-[4/3] w-full rounded-xl bg-zinc-100',
+							image.label === '間取り' ? 'object-contain' : 'object-cover'
+						]}
+					/>
+				</a>
+				<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			{/each}
+		</div>
+	{/if}
 	<div class="flex items-baseline justify-between gap-2">
 		<p class="text-2xl font-bold tabular-nums">
 			{total === null ? '家賃不明' : formatYen(total)}

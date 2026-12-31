@@ -45,6 +45,8 @@ type Offer struct {
 	Direction         *string  `json:"direction"`
 	RealEstateCompany *string  `json:"real_estate_company"`
 	AvailableFrom     *string  `json:"available_from"`
+	ExteriorImageURL  *string  `json:"exterior_image_url"`
+	FloorPlanImageURL *string  `json:"floor_plan_image_url"`
 	RentYen           *int64   `json:"rent_yen"`
 	ManagementFeeYen  *int64   `json:"management_fee_yen"`
 	DepositYen        *int64   `json:"deposit_yen"`
@@ -96,6 +98,8 @@ type OfferInput struct {
 	Direction         *string       `json:"direction,omitempty" jsonschema:"向き"`
 	RealEstateCompany *string       `json:"real_estate_company,omitempty" jsonschema:"不動産会社"`
 	AvailableFrom     *string       `json:"available_from,omitempty" jsonschema:"入居可能時期。例 即時"`
+	ExteriorImageURL  *string       `json:"exterior_image_url,omitempty" jsonschema:"建物の外観写真の https URL (掲載ページの画像)"`
+	FloorPlanImageURL *string       `json:"floor_plan_image_url,omitempty" jsonschema:"間取り図の https URL (掲載ページの画像)"`
 	RentYen           *int64        `json:"rent_yen,omitempty" jsonschema:"家賃(円)"`
 	ManagementFeeYen  *int64        `json:"management_fee_yen,omitempty" jsonschema:"管理費・共益費(円)"`
 	DepositYen        *int64        `json:"deposit_yen,omitempty" jsonschema:"敷金(円)"`
@@ -128,6 +132,22 @@ func (o *OfferInput) Normalize() error {
 		} else {
 			*p = &v
 		}
+	}
+	// 画像の URL はクエリで画像を指すので、そのまま持つ
+	for _, p := range []**string{&o.ExteriorImageURL, &o.FloorPlanImageURL} {
+		if *p == nil {
+			continue
+		}
+		v := strings.TrimSpace(**p)
+		if v == "" {
+			*p = nil
+			continue
+		}
+		u, err := url.Parse(v)
+		if err != nil || len(v) > maxURLBytes || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || strings.ContainsRune(v, 0) {
+			return errors.New("画像の URL は https")
+		}
+		*p = &v
 	}
 	for _, v := range []*int64{o.RentYen, o.ManagementFeeYen, o.DepositYen, o.KeyMoneyYen} {
 		if v != nil && (*v < 0 || *v > maxYen) {

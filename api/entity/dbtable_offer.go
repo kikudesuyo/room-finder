@@ -22,6 +22,8 @@ type DBOffer struct {
 	Access            []byte
 	Amenities         []byte
 	RealEstateCompany *string
+	ExteriorImageURL  *string
+	FloorPlanImageURL *string
 	Details           []byte
 	LastCheckedAt     time.Time
 	FirstSeenAt       time.Time
