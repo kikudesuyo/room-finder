@@ -1,4 +1,5 @@
 export type Search = {
+	name: string;
 	id: number;
 	prompt: string;
 	created_at: string;

@@ -17,7 +17,7 @@ func offer(url string) entity.OfferInput {
 func TestRecordOffersUpsert(t *testing.T) {
 	testutil.NewDB(t)
 	ctx := context.Background()
-	search, err := CreateSearch(ctx, " 条件 ")
+	search, err := CreateSearch(ctx, "", " 条件 ")
 	if err != nil || search.Prompt != "条件" || search.LastCheckedAt != nil {
 		t.Fatal(search, err)
 	}

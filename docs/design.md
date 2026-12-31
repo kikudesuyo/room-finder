@@ -28,7 +28,7 @@ PORT は Cloud Run が渡す。ローカルは 8082、画面は 5174。
 
 既存の 2 つのマイグレーションは変えず、新しいマイグレーションを足す。
 
-- `search_profiles`: そのまま (作成後は変更不可)
+- `search_profiles`: 文章は作成後に変更不可。条件を変えるときは新しい行を作り、古い行の `archived_at` を入れて非表示にする。同じ URL に付けた印は新しい条件にも引き継ぐ。`name` は画面の呼び名「リスト」の名前で、後から直せる
 - `rental_offers`:
   - `captured_at` を `last_checked_at` に改名
   - `first_seen_at timestamptz NOT NULL DEFAULT now()` (既存行は同じ URL の中で最も古い captured_at)
@@ -53,6 +53,8 @@ PORT は Cloud Run が渡す。ローカルは 8082、画面は 5174。
 | POST /api/auth/logout | | |
 | GET /api/auth/me | | `{authenticated: true}`、未ログインは 401 |
 | GET /api/searches | | data_list `Search` |
+| POST /api/searches | `{name, prompt}` | 作った `Search` |
+| POST /api/searches/{id}/replace | `{name, prompt}` | 条件が同じなら名前だけ直す。変われば新しい `Search` (古い条件は非表示) |
 | GET /api/searches/{id}/offers | | data_list `Offer` (新しく見つかった順) |
 | PUT /api/offers/{id}/mark | `{mark}` | `Offer` |
 | /api/mcp | MCP (Streamable HTTP、ステートレス) | |

@@ -23,7 +23,9 @@ type listSearchesOutput struct {
 }
 
 type createSearchInput struct {
-	Prompt string `json:"prompt" jsonschema:"利用者が伝えた検索条件をそのまま書いた文章。あとから変更できない"`
+	Name       string `json:"name,omitempty" jsonschema:"画面の切り替えに出す短い名前 (40 文字まで)"`
+	Prompt     string `json:"prompt" jsonschema:"利用者が伝えた検索条件をそのまま書いた文章。あとから変更できない"`
+	ReplacesID int64  `json:"replaces_id,omitempty" jsonschema:"条件を変えるときは、置き換える古い検索条件の id。古い条件は非表示になる"`
 }
 
 type listOffersInput struct {
@@ -81,7 +83,13 @@ func newServer() *mcp.Server {
 		Name:        "create_search",
 		Description: "検索条件を作る。利用者が頼んだときだけ使う。条件を勝手に緩めて作り直さない",
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in createSearchInput) (*mcp.CallToolResult, entity.Search, error) {
-		search, err := service.CreateSearch(ctx, in.Prompt)
+		var search *entity.Search
+		var err error
+		if in.ReplacesID != 0 {
+			search, err = service.ReplaceSearch(ctx, in.ReplacesID, in.Name, in.Prompt)
+		} else {
+			search, err = service.CreateSearch(ctx, in.Name, in.Prompt)
+		}
 		if err != nil {
 			return nil, entity.Search{}, toolError(err)
 		}

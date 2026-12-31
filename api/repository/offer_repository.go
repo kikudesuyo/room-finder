@@ -34,8 +34,9 @@ const upsertOffer = `
 INSERT INTO rental_offers AS o (
     search_profile_id, source, source_url, name, address, room_layout, floor, direction, real_estate_company,
     rent_yen, management_fee_yen, deposit_yen, key_money_yen, built_year, area_square_meters,
-    access, amenities, details, first_seen_at, last_checked_at, exterior_image_url, floor_plan_image_url
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?)
+    access, amenities, details, first_seen_at, last_checked_at, exterior_image_url, floor_plan_image_url, mark
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?, ?,
+    COALESCE((SELECT mark FROM rental_offers WHERE source_url = ? AND mark <> 'none' ORDER BY id DESC LIMIT 1), 'none'))
 ON CONFLICT (search_profile_id, source_url) DO UPDATE SET
     source = excluded.source,
     name = COALESCE(excluded.name, o.name),
@@ -69,7 +70,7 @@ func UpsertOffer(tx *gorm.DB, v UpsertValues) (int64, bool, error) {
 	err := library.NewSession(tx).Raw(upsertOffer,
 		v.SearchID, v.Source, in.SourceURL, in.Name, in.Address, in.RoomLayout, in.Floor, in.Direction, in.RealEstateCompany,
 		in.RentYen, in.ManagementFeeYen, in.DepositYen, in.KeyMoneyYen, in.BuiltYear, in.AreaSquareMeters,
-		v.Access, v.Amenities, v.Details, v.CheckedAt, v.CheckedAt, in.ExteriorImageURL, in.FloorPlanImageURL,
+		v.Access, v.Amenities, v.Details, v.CheckedAt, v.CheckedAt, in.ExteriorImageURL, in.FloorPlanImageURL, in.SourceURL,
 	).Scan(&res).Error
 	return res.ID, res.Created, handleDatabaseError(err)
 }

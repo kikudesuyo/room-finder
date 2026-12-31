@@ -59,3 +59,33 @@ func HandlePutMark(r *http.Request, requestData map[string]interface{}) (handler
 	}
 	return entity.NewObjectResponse(offer), nil
 }
+
+// HandlePostSearch は POST /api/searches
+func HandlePostSearch(r *http.Request, requestData map[string]interface{}) (handler.Renderer, error) {
+	var req entity.SearchRequest
+	if err := handler.ValidatePublicRequest(requestData, &req); err != nil {
+		return nil, err
+	}
+	search, err := service.CreateSearch(r.Context(), req.Name, req.Prompt)
+	if err != nil {
+		return nil, err
+	}
+	return entity.NewObjectResponse(search), nil
+}
+
+// HandlePostReplaceSearch は POST /api/searches/{id}/replace
+func HandlePostReplaceSearch(r *http.Request, requestData map[string]interface{}) (handler.Renderer, error) {
+	id, err := pathID(r)
+	if err != nil {
+		return nil, err
+	}
+	var req entity.SearchRequest
+	if err := handler.ValidatePublicRequest(requestData, &req); err != nil {
+		return nil, err
+	}
+	search, err := service.ReplaceSearch(r.Context(), id, req.Name, req.Prompt)
+	if err != nil {
+		return nil, err
+	}
+	return entity.NewObjectResponse(search), nil
+}
