@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { formatAccess, formatDate, formatFee, formatYen, isHttpUrl } from '$lib/format';
-import { matchesFilter, nearestAccess, sortOffers, totalRent } from '$lib/offers';
+import {
+	groupByStation,
+	matchesFilter,
+	nearestAccess,
+	scoreOffers,
+	sortOffers,
+	strengths,
+	totalRent
+} from '$lib/offers';
 import type { Offer } from '$lib/types';
 
 const offer = (values: Partial<Offer>) =>
@@ -70,5 +78,32 @@ describe('format', () => {
 		expect(isHttpUrl('https://example.com/a')).toBe(true);
 		expect(isHttpUrl('javascript:alert(1)')).toBe(false);
 		expect(isHttpUrl('/relative')).toBe(false);
+	});
+});
+
+describe('おすすめ', () => {
+	const now = Date.parse('2026-03-01T00:00:00Z');
+	const fresh = '2026-02-28T00:00:00Z';
+	const base = { floor: null, access: null, built_year: 2015, last_checked_at: fresh };
+	const cheap = offer({ ...base, id: 1, rent_yen: 80000, area_square_meters: 30 });
+	const pricey = offer({ ...base, id: 2, rent_yen: 110000, area_square_meters: 25 });
+
+	it('安くて広いものが上で、確認が古いと下がる', () => {
+		const scores = scoreOffers([cheap, pricey], now);
+		expect(scores.get(1)).toBeGreaterThan(scores.get(2)!);
+		const stale = scoreOffers([{ ...cheap, last_checked_at: '2026-01-01T00:00:00Z' }, pricey], now);
+		expect(stale.get(1)).toBeLessThan(scores.get(1)!);
+	});
+
+	it('差がある項目だけを長所にする', () => {
+		expect(strengths(cheap, [cheap, pricey])).toEqual(['最安', '最も広い', '10万円以下']);
+		expect(strengths(pricey, [cheap, pricey])).toEqual([]);
+	});
+
+	it('駅名をそろえてまとめる', () => {
+		const at = (station: string) => offer({ access: [{ line: null, station, walk_minutes: 4 }] });
+		expect(
+			groupByStation([at('蔵前'), at('浅草'), at('蔵前駅（都営浅草線）')]).map((g) => g.station)
+		).toEqual(['蔵前', '浅草']);
 	});
 });

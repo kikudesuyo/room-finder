@@ -23,8 +23,15 @@ export const formatDate = (value: string) => {
 	return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date);
 };
 
+/** 駅名の表記をそろえる。「蔵前駅（都営浅草線）」は「蔵前」 */
+export const stationName = (station: string) =>
+	station
+		.replace(/[（(][^（）()]*[）)]/g, '')
+		.trim()
+		.replace(/駅$/, '');
+
 export const formatAccess = ({ line, station, walk_minutes }: Access) =>
-	[line, station && `${station}駅`, walk_minutes !== null && `徒歩${walk_minutes}分`]
+	[line, station && `${stationName(station)}駅`, walk_minutes !== null && `徒歩${walk_minutes}分`]
 		.filter((part) => typeof part === 'string' && part !== '')
 		.join(' ');
 
