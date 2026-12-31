@@ -1,194 +1,120 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { goto, invalidateAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { ApiError, apiRequest } from '$lib/api';
+	import ErrorMessage from '$lib/components/ErrorMessage.svelte';
+	import OfferCard from '$lib/components/OfferCard.svelte';
+	import { formatDate } from '$lib/format';
+	import { FILTERS, SORTS, matchesFilter, sortOffers, type Filter, type Sort } from '$lib/offers';
+	import type { Mark, Offer } from '$lib/types';
 
-	type SearchProfile = {
-		id: number;
-		initial_prompt: string;
-	};
+	let { data } = $props();
 
-	type RentalOffer = {
-		id: number;
-		source: string;
-		source_url: string;
-		name: string | null;
-		address: string | null;
-		rent_yen: number | null;
-		management_fee_yen: number | null;
-		room_layout: string | null;
-		area_square_meters: number | null;
-		captured_at: string;
-	};
+	let filter = $state<Filter>('active');
+	let sort = $state<Sort>('new');
+	let savingId = $state<number | null>(null);
+	let markError = $state('');
 
-	type ApiResponse<T> = {
-		data: T;
-	};
+	const shown = $derived(
+		sortOffers(
+			data.offers.filter((offer) => matchesFilter(offer, filter)),
+			sort
+		)
+	);
 
-	const apiBaseURL = import.meta.env.PUBLIC_API_BASE_URL || 'http://localhost:8082';
-	let profiles = $state<SearchProfile[]>([]);
-	let offers = $state<RentalOffer[]>([]);
-	let selectedProfileID = $state<number | null>(null);
-	let loading = $state(true);
-	let errorMessage = $state('');
+	const select = (id: string) =>
+		goto(resolve(`/?search=${encodeURIComponent(id)}`), { keepFocus: true });
 
-	async function fetchJSON<T>(path: string): Promise<T> {
-		const response = await globalThis.fetch(`${apiBaseURL}${path}`);
-		if (!response.ok) {
-			throw new Error(`API request failed: ${response.status}`);
-		}
-		const body: ApiResponse<T> = await response.json();
-		return body.data;
-	}
-
-	async function loadOffers(profileID: number): Promise<void> {
-		selectedProfileID = profileID;
-		offers = [];
-		const result = await fetchJSON<RentalOffer[]>(
-			`/api/v1/search-profiles/${profileID}/rental-offers`
-		);
-		// 後から別の条件が選ばれていたら、古い応答は捨てる
-		if (selectedProfileID === profileID) {
-			offers = result;
-		}
-	}
-
-	async function selectProfile(profileID: number): Promise<void> {
-		errorMessage = '';
+	const setMark = async (offer: Offer, mark: Mark) => {
+		savingId = offer.id;
+		markError = '';
 		try {
-			await loadOffers(profileID);
-		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : 'データを取得できませんでした';
-		}
-	}
-
-	async function load(): Promise<void> {
-		loading = true;
-		errorMessage = '';
-		try {
-			profiles = await fetchJSON<SearchProfile[]>('/api/v1/search-profiles');
-			if (profiles.length > 0) {
-				await loadOffers(profiles[0].id);
-			} else {
-				offers = [];
-				selectedProfileID = null;
+			await apiRequest(`/api/offers/${offer.id}/mark`, { method: 'PUT', body: { mark } });
+			await invalidateAll();
+		} catch (e) {
+			if (e instanceof ApiError && e.status === 401) {
+				await goto(resolve('/login'), { invalidateAll: true });
+				return;
 			}
-		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : 'データを取得できませんでした';
+			markError = '保存の失敗、時間をおいて再試行';
 		} finally {
-			loading = false;
+			savingId = null;
 		}
-	}
-
-	function yen(value: number | null): string {
-		return value === null ? '—' : `${value.toLocaleString('ja-JP')}円`;
-	}
-
-	onMount(load);
+	};
 </script>
 
-<svelte:head>
-	<title>Room Finder | 賃貸募集</title>
-	<meta name="description" content="検索条件に一致した賃貸募集情報を確認する" />
-</svelte:head>
+<svelte:head><title>募集一覧 | Room Finder</title></svelte:head>
 
-<div class="mx-auto min-h-screen max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
-	<header class="border-on-surface/10 mb-10 flex items-end justify-between gap-4 border-b pb-6">
-		<div>
-			<p class="font-label-md text-primary tracking-[0.18em] uppercase">Room Finder</p>
-			<h1 class="font-headline-lg mt-3">条件に合う賃貸募集</h1>
-			<p class="text-body-md text-on-surface-variant mt-2">Agentが取得・判定した現在の情報です。</p>
-		</div>
-		<button class="button-secondary" type="button" onclick={load} disabled={loading}>
-			再読み込み
-		</button>
-	</header>
+{#if data.searches.length === 0}
+	<p class="py-10 text-center text-sm text-zinc-500">検索条件の登録なし</p>
+{:else}
+	<section class="flex flex-col gap-2" aria-label="検索条件">
+		{#if data.searches.length > 1}
+			<label class="flex flex-col gap-1.5 text-sm font-bold text-zinc-600">
+				検索条件
+				<select
+					class="w-full rounded-xl bg-white px-3 py-3 text-base text-zinc-900 ring-1 ring-zinc-200"
+					value={data.selected ? String(data.selected.id) : ''}
+					onchange={(event) => select(event.currentTarget.value)}
+				>
+					<option value="" disabled>条件の選択</option>
+					{#each data.searches as search (search.id)}
+						<option value={String(search.id)}>
+							#{search.id}（掲載中{search.active_count}件） {search.prompt.slice(0, 40)}
+						</option>
+					{/each}
+				</select>
+			</label>
+		{/if}
+		{#if data.selected}
+			<div class="rounded-2xl bg-white p-4 ring-1 ring-zinc-200">
+				<p class="text-sm whitespace-pre-wrap">{data.selected.prompt}</p>
+				<p class="mt-2 text-xs text-zinc-500">
+					掲載中{data.selected.active_count}件 / 全{data.selected.total_count}件
+					{#if data.selected.last_checked_at}
+						・最終確認 {formatDate(data.selected.last_checked_at)}
+					{/if}
+				</p>
+			</div>
+		{/if}
+	</section>
+{/if}
 
-	{#if errorMessage}
-		<div class="notice-error" role="alert">{errorMessage}</div>
-	{:else if loading}
-		<p class="text-on-surface-variant">読み込み中…</p>
-	{:else}
-		<div class="grid gap-8 lg:grid-cols-[18rem_1fr]">
-			<aside>
-				<div class="mb-3 flex items-center justify-between">
-					<h2 class="font-label-lg">検索条件</h2>
-					<span class="text-on-surface-variant text-sm">{profiles.length}件</span>
-				</div>
-				{#if profiles.length === 0}
-					<div class="empty-card">検索条件がまだありません。</div>
-				{:else}
-					<div class="space-y-2">
-						{#each profiles as profile (profile.id)}
-							<button
-								class:selected={selectedProfileID === profile.id}
-								class="profile-card"
-								type="button"
-								onclick={() => selectProfile(profile.id)}
-							>
-								<span class="text-primary text-sm">条件 #{profile.id}</span>
-								<span class="text-on-surface-variant mt-1 line-clamp-3 text-left text-sm">
-									{profile.initial_prompt}
-								</span>
-							</button>
-						{/each}
-					</div>
-				{/if}
-			</aside>
-
-			<section aria-live="polite">
-				<div class="mb-3 flex items-center justify-between">
-					<h2 class="font-label-lg">一致した募集</h2>
-					<span class="text-on-surface-variant text-sm">{offers.length}件</span>
-				</div>
-				{#if offers.length === 0}
-					<div class="empty-card">条件に一致する募集はまだありません。</div>
-				{:else}
-					<div class="grid gap-4 md:grid-cols-2">
-						{#each offers as offer (offer.id)}
-							<article class="offer-card">
-								<div class="flex items-start justify-between gap-4">
-									<div>
-										<h3 class="font-label-lg">{offer.name || '名称未取得'}</h3>
-										<p class="text-on-surface-variant mt-1 text-sm">
-											{offer.address || '住所未取得'}
-										</p>
-									</div>
-									<span class="tag">{offer.source}</span>
-								</div>
-								<dl class="offer-facts">
-									<div>
-										<dt>家賃</dt>
-										<dd>{yen(offer.rent_yen)}</dd>
-									</div>
-									<div>
-										<dt>管理費</dt>
-										<dd>{yen(offer.management_fee_yen)}</dd>
-									</div>
-									<div>
-										<dt>間取り</dt>
-										<dd>{offer.room_layout || '—'}</dd>
-									</div>
-									<div>
-										<dt>面積</dt>
-										<dd>
-											{offer.area_square_meters === null ? '—' : `${offer.area_square_meters}㎡`}
-										</dd>
-									</div>
-								</dl>
-								<button
-									class="source-link"
-									type="button"
-									onclick={() => globalThis.open(offer.source_url, '_blank', 'noopener,noreferrer')}
-								>
-									元サイトで詳細を見る ↗
-								</button>
-								<p class="text-on-surface-variant mt-3 text-xs">
-									取得 {new Date(offer.captured_at).toLocaleString('ja-JP')}
-								</p>
-							</article>
-						{/each}
-					</div>
-				{/if}
-			</section>
-		</div>
-	{/if}
-</div>
+{#if data.selected}
+	<div
+		class="grid grid-cols-4 gap-1 rounded-xl bg-zinc-200/60 p-1"
+		role="group"
+		aria-label="絞り込み"
+	>
+		{#each FILTERS as item (item.value)}
+			<button
+				type="button"
+				aria-pressed={filter === item.value}
+				onclick={() => (filter = item.value)}
+				class="rounded-lg py-2 text-xs font-bold text-zinc-600 aria-pressed:bg-white aria-pressed:text-zinc-900 aria-pressed:shadow-sm"
+			>
+				{item.label}
+			</button>
+		{/each}
+	</div>
+	<div class="flex items-center justify-between text-sm">
+		<span class="text-zinc-500">{shown.length}件</span>
+		<select
+			aria-label="並び順"
+			bind:value={sort}
+			class="rounded-xl bg-white px-3 py-2 text-base ring-1 ring-zinc-200"
+		>
+			{#each SORTS as item (item.value)}
+				<option value={item.value}>{item.label}</option>
+			{/each}
+		</select>
+	</div>
+	<ErrorMessage message={markError} />
+	<div class="grid items-start gap-3 md:grid-cols-2">
+		{#each shown as offer (offer.id)}
+			<OfferCard {offer} saving={savingId !== null} onmark={(mark) => setMark(offer, mark)} />
+		{:else}
+			<p class="col-span-full py-10 text-center text-sm text-zinc-500">該当する募集なし</p>
+		{/each}
+	</div>
+{/if}

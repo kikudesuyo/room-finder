@@ -1,11 +1,13 @@
 package v1
 
 import (
-	"encoding/json"
 	"net/http"
+
+	"github.com/kikudesuyo/room-finder/api/entity"
+	"github.com/kikudesuyo/room-finder/api/handler"
 )
 
-func HandleHealth(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+// HandleHealth は GET /api/health
+func HandleHealth(r *http.Request, _ map[string]interface{}) (handler.Renderer, error) {
+	return entity.NewNullResponse(), nil
 }

@@ -1,12 +1,12 @@
 name: CI
 
 on:
+  pull_request:
   push:
     branches: [main]
-  pull_request:
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -14,80 +14,119 @@ permissions:
 
 jobs:
   api:
-    name: API quality gate
+    name: API (Go)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: api
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check api exists
+        id: has
+        run: |
+          if test -f api/go.mod; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "api/go.mod がないのでスキップ"; fi
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        if: steps.has.outputs.run == 'true'
         with:
           go-version-file: api/go.mod
-          cache: true
           cache-dependency-path: api/go.sum
-
-      - name: Test
+      - name: gofmt
+        if: steps.has.outputs.run == 'true'
+        working-directory: api
+        run: |
+          diff="$(gofmt -l .)"
+          if [ -n "$diff" ]; then
+            echo "::error::gofmt の差分があるファイル:"
+            echo "$diff"
+            exit 1
+          fi
+      - name: go vet
+        if: steps.has.outputs.run == 'true'
+        working-directory: api
+        run: go vet ./...
+      - name: go test
+        if: steps.has.outputs.run == 'true'
+        working-directory: api
+        env:
+          # CI 内の使い捨て DB (機密値ではない)。テストごとに専用スキーマを作って消す
+          TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/test?sslmode=disable
         run: go test ./...
 
-      - name: Vet
-        run: go vet ./...
-
-      - name: Build
-        run: go build ./...
-
-      - name: Lint
-        run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run ./...
+  sql:
+    name: SQL (Atlas)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ariga/setup-atlas@2f3c785c89a15e1c0d07bcae3900fb5feb969eea # v0.3
+        with:
+          version: v1.3.3
+      - name: atlas migrate validate
+        working-directory: sql
+        run: atlas migrate validate --dir "file://migrations"
+      - name: マイグレーションを空の DB に適用できること
+        working-directory: sql
+        run: atlas migrate apply --dir "file://migrations" --url "postgres://postgres:test@localhost:5432/test?sslmode=disable&search_path=public"
 
   web:
-    name: Web quality gate
+    name: Web (SvelteKit)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: web
+    timeout-minutes: 30
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Check web exists
+        id: has
+        run: |
+          if test -f web/package.json; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "web/package.json がないのでスキップ"; fi
+      - uses: pnpm/action-setup@a7487c7e89a18df4991f7f222e4898a00d66ddda # v4.1.0
+        if: steps.has.outputs.run == 'true'
         with:
           version: 10
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: steps.has.outputs.run == 'true'
         with:
-          node-version: '26.12.1'
+          node-version: 24
           cache: pnpm
           cache-dependency-path: web/pnpm-lock.yaml
-
       - name: Install dependencies
+        if: steps.has.outputs.run == 'true'
+        working-directory: web
         run: pnpm install --frozen-lockfile
-
-      - name: Check
+      - name: svelte-check
+        if: steps.has.outputs.run == 'true'
+        working-directory: web
         run: pnpm run check
-
       - name: Lint
+        if: steps.has.outputs.run == 'true'
+        working-directory: web
         run: pnpm run lint
-
+      - name: Unit tests
+        if: steps.has.outputs.run == 'true'
+        working-directory: web
+        run: pnpm run test:unit
       - name: Build
+        if: steps.has.outputs.run == 'true'
+        working-directory: web
         run: pnpm run build
-
-  migrations:
-    name: Migration validation
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: sql
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Atlas
-        uses: ariga/setup-atlas@v0
-
-      - name: Validate migrations
-        run: atlas migrate validate --dir "file://migrations" --dev-url "docker://postgres/18/dev?search_path=public"

@@ -1,8 +1,6 @@
-.svelte-kit/
-.wrangler/
-node_modules/
-build/
-dist/
-coverage/
-test-results/
+node_modules
+.svelte-kit
+build
+.wrangler
 pnpm-lock.yaml
+static
