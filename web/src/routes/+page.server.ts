@@ -16,10 +16,13 @@ export const load: PageServerLoad = async ({ parent, fetch, url }) => {
 
 	const searches = await loadList<Search>(fetch, '/api/searches');
 	const requested = Number(url.searchParams.get('search'));
+	// 指定がなければ、いちばん新しい条件を開く
 	const selected =
-		searches.length === 1 ? searches[0] : (searches.find((s) => s.id === requested) ?? null);
+		searches.find((s) => s.id === requested) ??
+		[...searches].sort((a, b) => b.id - a.id)[0] ??
+		null;
 	const offers = selected
 		? await loadList<Offer>(fetch, `/api/searches/${selected.id}/offers`)
 		: [];
-	return { searches, selected, offers };
+	return { searches, selected, offers, now: Date.now() };
 };
