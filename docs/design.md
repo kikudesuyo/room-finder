@@ -69,6 +69,7 @@ rent_yen, management_fee_yen, deposit_yen, key_money_yen, built_year, area_squar
 access  [{line, station, walk_minutes}]
 amenities  [string]
 checks  [{condition, matched, evidence}]
+exterior_image_url, floor_plan_image_url (string|null、掲載元の画像の URL。画像は保存しない)
 status  "active"|"ended"
 mark    "none"|"interested"|"rejected"
 first_seen_at, last_checked_at (RFC3339)

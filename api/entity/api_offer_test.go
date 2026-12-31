@@ -65,3 +65,20 @@ func TestOfferInputNormalize(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalizeImageURL(t *testing.T) {
+	in := func(u string) OfferInput {
+		return OfferInput{SourceURL: "https://example.com/a", ExteriorImageURL: &u,
+			Checks: []CheckInput{{Condition: "c", Matched: true, Evidence: "e"}}}
+	}
+	ok := in("https://img.example.com/image.php?file=1")
+	if err := ok.Normalize(); err != nil || *ok.ExteriorImageURL != "https://img.example.com/image.php?file=1" {
+		t.Fatalf("query must be kept: %v", err)
+	}
+	for _, u := range []string{"http://example.com/a.jpg", "javascript:alert(1)", "data:image/png;base64,AA"} {
+		bad := in(u)
+		if bad.Normalize() == nil {
+			t.Errorf("%s must be rejected", u)
+		}
+	}
+}

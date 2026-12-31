@@ -1,4 +1,5 @@
-h1:eceuID8WsV9Zfm/Egv55Ivz3AiExGzaR3sl0litJsH0=
+h1:tzRlmBNmRTNzN5l8gwyGjhWUpkeOmq/cqenBxamOv2Y=
 20260811000000_create_search_profiles_and_properties.sql h1:s4bTRpi++0RiArTB+C35uI8oL1Z0LaZvM/JZo6Q2g3k=
 20260811120000_rename_properties_to_rental_offers.sql h1:CZKlpUnpfQK5cECCv7dISiOUP3OSLipDcG44WjH8JgE=
 20261231000000_offer_status_and_dedupe.sql h1:C0vu0jADrrmhSCtrF8gPXxsIbBQyieolGFv24jC3xtE=
+20261231010000_offer_images.sql h1:JQUQl8fHMyhe1oWz3R8LRoXAqt95XyYH2ELyl81Sj9I=
