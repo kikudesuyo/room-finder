@@ -1,5 +1,6 @@
 <script lang="ts">
 	import ErrorMessage from '$lib/components/ErrorMessage.svelte';
+	import Button from '$lib/components/ui/Button.svelte';
 
 	type Props = {
 		name?: string;
@@ -22,7 +23,7 @@
 </script>
 
 <form
-	class="flex flex-col gap-3 rounded-2xl bg-white p-4 ring-1 ring-zinc-200"
+	class="flex flex-col gap-4 rounded-2xl bg-white p-4 ring-1 ring-zinc-200"
 	onsubmit={(event) => {
 		event.preventDefault();
 		onsave(draftName, draftPrompt);
@@ -42,7 +43,7 @@
 		条件
 		<textarea
 			bind:value={draftPrompt}
-			rows="4"
+			rows="6"
 			maxlength="4000"
 			required
 			placeholder="路線、駅徒歩、広さ、家賃、設備など"
@@ -52,22 +53,16 @@
 		<p class="text-xs text-zinc-500">この条件の候補は次の検索後に表示</p>
 	{/if}
 	<ErrorMessage message={error} />
-	<div class="flex justify-end gap-2">
+	<div class="flex justify-end gap-2 border-t border-zinc-100 pt-3">
 		{#if oncancel}
-			<button
-				type="button"
-				onclick={oncancel}
-				class="rounded-xl px-4 py-2 text-sm font-bold text-zinc-600 ring-1 ring-zinc-200"
-			>
-				やめる
-			</button>
+			<Button onclick={oncancel}>やめる</Button>
 		{/if}
-		<button
+		<Button
 			type="submit"
+			variant="primary"
 			disabled={saving || unchanged || !draftName.trim() || !draftPrompt.trim()}
-			class="rounded-xl bg-zinc-900 px-4 py-2 text-sm font-bold text-white disabled:opacity-40"
 		>
 			保存
-		</button>
+		</Button>
 	</div>
 </form>
